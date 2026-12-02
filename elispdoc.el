@@ -238,13 +238,27 @@
 	 (level (if (eq heading-type 'subheader) 'sub2header 'subheader)))
     (save-excursion
       (eld--move-start-next-sexp)
-      (if (re-search-backward "^$" start t)
-	  (insert "\n;;" (alist-get level elispdoc-syntax) " " name)
-	(progn
-	  (goto-char start)
-	  (beginning-of-line)
-	  (insert "\n;;" (alist-get level elispdoc-syntax) " " name "\n")
-	  ))
+      (let* ((found-blank (re-search-backward "^$" start t))
+	     (insert-pos (if found-blank
+			     (point)
+			   (goto-char start)
+			   (beginning-of-line)
+			   (point)))
+	     ;; A ;;;/;;;; heading between the insertion point and the function
+	     ;; must stay above the function header, so insert after the last one.
+	     (heading (car (last (seq-filter
+				  (lambda (entry)
+				    (let ((pos (marker-position (car entry))))
+				      (and (>= pos insert-pos) (< pos sexp-start))))
+				  eld--heading-positions)))))
+	(cond (heading
+	       (goto-char (car heading))
+	       (end-of-line)
+	       (insert "\n\n;;" (alist-get level elispdoc-syntax) " " name))
+	      (found-blank
+	       (insert "\n;;" (alist-get level elispdoc-syntax) " " name))
+	      (t
+	       (insert "\n;;" (alist-get level elispdoc-syntax) " " name "\n"))))
       (when docstring
 	(progn
 	  ;; Docstrings can span multiple lines; each embedded newline must be
